@@ -1,22 +1,38 @@
-
-
 import { requireRole } from "@/lib/core/session";
-import UsersTable from "./UsersTable";
-import { getAllUsers } from "@/lib/actions/user";
- 
+import {
+  getAdminDashboardOverview,
+  getAdminUsers,
+  getAdminTransactions,
+} from "@/lib/api/dashboards";
+import { getPendingBooksAdmin, getAllBooksAdmin } from "@/lib/api/books";
+import { getAllDeliveriesAdmin } from "@/lib/api/deliveries";
+import AdminDashboardView from "@/components/dashboard/AdminDashboardView";
 
-const AllUsersPage = async () => {
-  await requireRole("admin");
-  const users = await getAllUsers();
-
-  return (
-    <div className="p-4 md:p-6">
-      <h1 className="text-2xl font-bold mb-1">Manage Users</h1>
-      <p className="text-gray-500 mb-6">Total Users: {users.length}</p>
-
-      <UsersTable users={users} />
-    </div>
-  );
+export const metadata = {
+  title: "Manage Users — BiblioDrop Admin",
 };
 
-export default AllUsersPage;
+export default async function AdminUsersPage() {
+  await requireRole("admin");
+
+  const [overview, pendingBooks, users, allBooks, deliveries, transactions] = await Promise.all([
+    getAdminDashboardOverview(),
+    getPendingBooksAdmin(),
+    getAdminUsers(),
+    getAllBooksAdmin(),
+    getAllDeliveriesAdmin(),
+    getAdminTransactions(),
+  ]);
+
+  return (
+    <AdminDashboardView
+      overview={overview}
+      pendingBooks={pendingBooks}
+      users={users}
+      allBooks={allBooks}
+      deliveries={deliveries}
+      transactions={transactions}
+      initialTab="users"
+    />
+  );
+}

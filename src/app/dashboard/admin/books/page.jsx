@@ -1,21 +1,38 @@
-
- 
-import { getAllBooksAdmin } from "@/lib/api/books";
-import BooksTable from "./BooksTable";
 import { requireRole } from "@/lib/core/session";
+import {
+  getAdminDashboardOverview,
+  getAdminUsers,
+  getAdminTransactions,
+} from "@/lib/api/dashboards";
+import { getPendingBooksAdmin, getAllBooksAdmin } from "@/lib/api/books";
+import { getAllDeliveriesAdmin } from "@/lib/api/deliveries";
+import AdminDashboardView from "@/components/dashboard/AdminDashboardView";
 
-const AllBooksPage = async () => {
-  await requireRole("admin");
-  const books = await getAllBooksAdmin(); // ✅ সরাসরি array
-
-  return (
-    <div className="p-4 md:p-6">
-      <h1 className="text-2xl font-bold mb-1">Manage All Ebooks</h1>
-      <p className="text-gray-500 mb-6">Total Books: {books.length}</p>
-
-      <BooksTable books={books} />
-    </div>
-  );
+export const metadata = {
+  title: "Manage All Books — BiblioDrop Admin",
 };
 
-export default AllBooksPage;
+export default async function AdminBooksPage() {
+  await requireRole("admin");
+
+  const [overview, pendingBooks, users, allBooks, deliveries, transactions] = await Promise.all([
+    getAdminDashboardOverview(),
+    getPendingBooksAdmin(),
+    getAdminUsers(),
+    getAllBooksAdmin(),
+    getAllDeliveriesAdmin(),
+    getAdminTransactions(),
+  ]);
+
+  return (
+    <AdminDashboardView
+      overview={overview}
+      pendingBooks={pendingBooks}
+      users={users}
+      allBooks={allBooks}
+      deliveries={deliveries}
+      transactions={transactions}
+      initialTab="books"
+    />
+  );
+}
