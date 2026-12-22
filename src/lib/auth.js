@@ -11,7 +11,7 @@ const client = new MongoClient(mongoUri);
 const db = client.db(process.env.AUTH_DB_NAME || "bibliodrop");
 
 export const auth = betterAuth({
-  secret: process.env.BETTER_AUTH_SECRET || "bibliodrop_secret_key_super_secure_2026_jwt_token_auth",
+  secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_BETTER_AUTH_URL || "http://localhost:3000",
   trustedOrigins: [
     "http://localhost:3000",

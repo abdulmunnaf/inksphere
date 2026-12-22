@@ -33,7 +33,10 @@ function SignUpForm() {
       const formData = new FormData();
       formData.append("image", file);
 
-      const apiKey = process.env.NEXT_PUBLIC_IMGBB_API_KEY || "6d207e02198a847aa5fb70a8b901e43a";
+      const apiKey = process.env.NEXT_PUBLIC_IMGBB_API_KEY;
+      if (!apiKey) {
+        throw new Error("imgBB API key not configured");
+      }
       const res = await fetch(`https://api.imgbb.com/1/upload?key=${apiKey}`, {
         method: "POST",
         body: formData,
