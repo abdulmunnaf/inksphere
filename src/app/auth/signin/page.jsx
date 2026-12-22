@@ -1,101 +1,61 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { useState, Suspense } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { Button } from "@heroui/react";
-import { useMotionValue, useTransform } from "framer-motion";
-import { useSpring } from "framer-motion";
-
-import {
-  Envelope,
-  Lock,
-  Eye,
-  EyeSlash,
-  StarFill,
-} from "@gravity-ui/icons";
-import { signIn } from "@/lib/auth-client";
-import { toast } from "react-toastify";
 import { useRouter, useSearchParams } from "next/navigation";
+import { toast } from "react-toastify";
+import { signIn } from "@/lib/auth-client";
 
-const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL;
+const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:8000";
 
 const DASHBOARD_MAP = {
   admin: "/dashboard/admin",
-  writer: "/dashboard/writer",
-  reader: "/dashboard/reader",
+  librarian: "/dashboard/librarian",
+  writer: "/dashboard/librarian",
+  user: "/dashboard/user",
+  reader: "/dashboard/user",
 };
 
+function getSafeRedirect(rawRedirect) {
+  if (!rawRedirect || typeof rawRedirect !== "string") return "/";
+  if (rawRedirect.startsWith("/") && !rawRedirect.startsWith("//")) {
+    return rawRedirect;
+  }
+  return "/";
+}
+
 function SignInForm() {
-  const mouseX = useMotionValue(0);
-  const mouseY = useMotionValue(0);
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectTo = getSafeRedirect(searchParams.get("redirect"));
 
-  const rotateX = useSpring(
-    useTransform(mouseY, [-100, 100], [3, -3]),
-    {
-      stiffness: 180,
-      damping: 18,
-    }
-  );
-
-  const rotateY = useSpring(
-    useTransform(mouseX, [-100, 100], [-3, 3]),
-    {
-      stiffness: 180,
-      damping: 18,
-    }
-  );
-
-  const handleMouseMove = (e) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-
-    const x = e.clientX - rect.left - rect.width / 2;
-    const y = e.clientY - rect.top - rect.height / 2;
-
-    mouseX.set(x);
-    mouseY.set(y);
-  };
-
-  const handleMouseLeave = () => {
-    mouseX.set(0);
-    mouseY.set(0);
-  };
-
-  const [showPassword, setShowPassword] = useState(false);
   const [form, setForm] = useState({
     email: "",
     password: "",
   });
+  const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
   const [isLoading, setIsLoading] = useState(false);
 
-  const searchParams = useSearchParams();
-  const redirectTo = searchParams.get('redirect') || '/';
-
-  const validate = () => {
-    const newErrors = {};
-    if (!form.email.trim()) newErrors.email = "Email is required";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email))
-      newErrors.email = "Please enter a valid email";
-    if (!form.password) newErrors.password = "Password is required";
-    return newErrors;
+  // Quick credentials filler for evaluators
+  const fillCredentials = (email, password) => {
+    setForm({ email, password });
+    setErrors({});
   };
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
-    if (errors[name]) setErrors((prev) => ({ ...prev, [name]: "" }));
+  const validate = () => {
+    const errs = {};
+    if (!form.email.trim()) errs.email = "Email is required";
+    if (!form.password) errs.password = "Password is required";
+    return errs;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
-    const newErrors = validate();
-
-    if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors);
-      toast.warning("Please fill all fields correctly");
+    const valErrors = validate();
+    if (Object.keys(valErrors).length > 0) {
+      setErrors(valErrors);
+      toast.warning("Please fill in both email and password.");
       return;
     }
 
@@ -103,31 +63,34 @@ function SignInForm() {
 
     try {
       const result = await signIn.email({
-        email: form.email,
+        email: form.email.toLowerCase().trim(),
         password: form.password,
       });
 
       if (result?.error) {
-        throw new Error(result.error.message || "Invalid email or password");
-      }
-
-      // Fetch the user's actual role from the Express backend
-      let destination = redirectTo !== "/" ? redirectTo : null;
-      if (!destination) {
-        try {
-          const res = await fetch(`${BASE_URL}/api/users/${form.email}`);
-          const dbUser = res.ok ? await res.json() : null;
-          const role = dbUser?.role || "reader";
-          destination = DASHBOARD_MAP[role] || "/";
-        } catch {
-          destination = "/";
-        }
+        throw new Error(result.error.message || "Invalid credentials");
       }
 
       toast.success("Welcome back! 👋");
-      router.push(destination);
-    } catch (error) {
-      toast.error(error.message || "Failed to sign in. Please try again.");
+
+      // Role-based redirection
+      let targetDestination = redirectTo !== "/" ? redirectTo : null;
+
+      if (!targetDestination) {
+        try {
+          const res = await fetch(`${BASE_URL}/api/users/${encodeURIComponent(form.email.toLowerCase().trim())}`);
+          const dbUser = res.ok ? await res.json() : null;
+          const role = dbUser?.role || "user";
+          targetDestination = DASHBOARD_MAP[role] || "/";
+        } catch {
+          targetDestination = "/";
+        }
+      }
+
+      router.push(targetDestination);
+      router.refresh();
+    } catch (err) {
+      toast.error(err.message || "Failed to sign in. Please verify your credentials.");
     } finally {
       setIsLoading(false);
     }
@@ -139,182 +102,167 @@ function SignInForm() {
         provider: "google",
         callbackURL: redirectTo || "/",
       });
-    } catch (error) {
-      toast.error(error.message || "Failed to sign in with Google");
+    } catch {
+      toast.error("Failed to sign in with Google");
     }
   };
 
   return (
-    <div className="flex-1 flex items-center justify-center">
-      <main className="flex-1 flex items-center justify-center py-10 sm:py-16">
-        {/* ── Sign-in card ── */}
-        <motion.div
-          onMouseMove={handleMouseMove}
-          onMouseLeave={handleMouseLeave}
-          style={{
-            rotateX,
-            rotateY,
-            transformPerspective: 1200,
-          }}
-          initial={{
-            opacity: 0,
-            y: 60,
-          }}
-          animate={{
-            opacity: 1,
-            y: 0,
-          }}
-          transition={{
-            duration: 0.7,
-            ease: "easeOut",
-          }}
-          whileHover={{
-            scale: 1.01,
-          }}
-          className="w-full max-w-md bg-white/90 backdrop-blur-md rounded-3xl border border-amber-100 px-5 py-4 shadow-[0_10px_40px_rgba(0,0,0,0.12)] hover:shadow-[0_20px_60px_rgba(251,191,36,0.18)]"
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h2 className="text-2xl font-bold text-gray-900">
-                Welcome Back
-              </h2>
-              <p className="text-sm text-gray-400 mt-0.5">
-                Sign in to manage your account.
-              </p>
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center px-4 py-12 transition-colors">
+      <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-xl">
+        {/* Brand Header */}
+        <div className="text-center mb-6">
+          <Link href="/" className="inline-flex items-center gap-2 mb-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white shadow-md">
+              <svg className="h-4.5 w-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+              </svg>
             </div>
-            <div className="flex flex-col items-end bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-              <div className="flex items-center gap-1">
-                <StarFill className="text-amber-400 w-3 h-3" />
-                <span className="text-xs font-bold text-gray-700">
-                  Top Rated
-                </span>
-              </div>
-              <span className="text-[10px] text-gray-400">4.9 / 5 stars</span>
-            </div>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                Email Address
-              </label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-                  <Envelope className="w-4 h-4" />
-                </span>
-                <input
-                  type="email"
-                  name="email"
-                  value={form.email}
-                  onChange={handleChange}
-                  placeholder="example@email.com"
-                  className={`w-full pl-10 pr-4 py-3 rounded-xl border text-sm outline-none transition
-                      ${
-                        errors.email
-                          ? "border-red-400 bg-red-50 focus:border-red-500"
-                          : "border-gray-200 bg-gray-50 focus:border-amber-400 focus:bg-white"
-                      }`}
-                />
-              </div>
-              {errors.email && (
-                <p className="text-xs text-red-500 mt-1">{errors.email}</p>
-              )}
-            </div>
-
-            {/* Password */}
-            <div>
-              <div className="flex justify-between items-center mb-1.5">
-                <label className="block text-sm font-medium text-gray-700">
-                  Password
-                </label>
-                <Link
-                  href="/forgot-password"
-                  className="text-xs text-amber-500 hover:text-amber-600 font-medium transition"
-                >
-                  Forgot password?
-                </Link>
-              </div>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-                  <Lock className="w-4 h-4" />
-                </span>
-                <input
-                  type={showPassword ? "text" : "password"}
-                  name="password"
-                  value={form.password}
-                  onChange={handleChange}
-                  placeholder="Enter your password"
-                  className={`w-full pl-10 pr-11 py-3 rounded-xl border text-sm outline-none transition
-                      ${
-                        errors.password
-                          ? "border-red-400 bg-red-50 focus:border-red-500"
-                          : "border-gray-200 bg-gray-50 focus:border-amber-400 focus:bg-white"
-                      }`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition"
-                >
-                  {showPassword ? (
-                    <EyeSlash className="w-4 h-4" />
-                  ) : (
-                    <Eye className="w-4 h-4" />
-                  )}
-                </button>
-              </div>
-              {errors.password && (
-                <p className="text-xs text-red-500 mt-1">{errors.password}</p>
-              )}
-            </div>
-
-            {/* Submit */}
-            <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
-              <Button
-                type="submit"
-                isLoading={isLoading}
-                className="w-full py-3 rounded-xl text-white font-semibold text-sm bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 shadow-md shadow-amber-200"
-              >
-                {isLoading ? "Signing in..." : "Sign In →"}
-              </Button>
-            </motion.div>
-          </form>
-
-          {/* Divider */}
-          <div className="flex items-center gap-3 my-5">
-            <div className="flex-1 h-px bg-gray-100" />
-            <span className="text-xs text-gray-400">or</span>
-            <div className="flex-1 h-px bg-gray-100" />
-          </div>
-
-          {/* Google */}
-          <button
-            onClick={handleGoogleSignIn}
-            className="cursor-pointer w-full flex items-center justify-center gap-2 border border-gray-200 rounded-xl py-3 text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
-          >
-            Continue with Google
-          </button>
-
-          {/* Sign up link */}
-          <p className="text-center text-sm text-gray-500 mt-6">
-            Do not have an account?{" "}
-            <Link
-              href={`/auth/signup?redirect=${redirectTo}`}
-              className="text-amber-500 font-semibold hover:text-amber-600 transition"
-            >
-              Sign Up
-            </Link>
+            <span className="text-xl font-black text-slate-900 dark:text-white">
+              Biblio<span className="text-emerald-600 dark:text-emerald-400">Drop</span>
+            </span>
+          </Link>
+          <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+            Sign In to Your Account
+          </h1>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Welcome back! Enter your credentials to access your dashboard.
           </p>
-        </motion.div>
-      </main>
+        </div>
+
+        {/* Quick Demo Credentials Strip */}
+        <div className="mb-6 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 p-3 text-xs">
+          <p className="font-bold text-emerald-800 dark:text-emerald-300 mb-2">
+            🚀 Quick Demo Login Credentials:
+          </p>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => fillCredentials("admin@gmail.com", "Admin@123")}
+              className="rounded-lg bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 py-1.5 px-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 transition truncate"
+            >
+              👑 Admin (admin@gmail.com)
+            </button>
+            <button
+              type="button"
+              onClick={() => fillCredentials("eleanor.library@gmail.com", "Admin@123")}
+              className="rounded-lg bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 py-1.5 px-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 transition truncate"
+            >
+              🏛️ Librarian
+            </button>
+          </div>
+        </div>
+
+        {/* Form */}
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Email Address
+            </label>
+            <input
+              type="email"
+              required
+              placeholder="admin@gmail.com"
+              value={form.email}
+              onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950 px-3.5 py-2.5 text-xs text-slate-900 dark:text-white outline-none focus:border-emerald-500"
+            />
+            {errors.email && <p className="text-[10px] text-rose-500 mt-1">{errors.email}</p>}
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                Password
+              </label>
+            </div>
+            <div className="relative">
+              <input
+                type={showPassword ? "text" : "password"}
+                required
+                placeholder="••••••••"
+                value={form.password}
+                onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))}
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950 px-3.5 py-2.5 pr-9 text-xs text-slate-900 dark:text-white outline-none focus:border-emerald-500"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
+            {errors.password && <p className="text-[10px] text-rose-500 mt-1">{errors.password}</p>}
+          </div>
+
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="w-full rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 py-3 text-xs font-bold text-white shadow-md shadow-emerald-500/20 hover:opacity-95 transition disabled:opacity-50 mt-2"
+          >
+            {isLoading ? "Signing In..." : "Log In"}
+          </button>
+        </form>
+
+        {/* Divider */}
+        <div className="relative my-5 text-center">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-slate-200 dark:border-slate-800" />
+          </div>
+          <span className="relative bg-white dark:bg-slate-900 px-3 text-[11px] text-slate-400 uppercase font-semibold">
+            Or continue with
+          </span>
+        </div>
+
+        {/* Google OAuth Button */}
+        <button
+          type="button"
+          onClick={handleGoogleSignIn}
+          className="w-full flex items-center justify-center gap-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+        >
+          <svg className="h-4 w-4" viewBox="0 0 24 24">
+            <path
+              fill="#4285F4"
+              d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+            />
+            <path
+              fill="#34A853"
+              d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+            />
+            <path
+              fill="#EA4335"
+              d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+            />
+          </svg>
+          <span>Continue with Google</span>
+        </button>
+
+        {/* Sign Up Link */}
+        <p className="mt-6 text-center text-xs text-slate-500 dark:text-slate-400">
+          Don&apos;t have an account yet?{" "}
+          <Link href="/auth/signup" className="font-bold text-emerald-600 dark:text-emerald-400 hover:underline">
+            Register for free
+          </Link>
+        </p>
+      </div>
     </div>
   );
 }
 
 export default function SignInPage() {
   return (
-    <Suspense fallback={<div className="flex-1 flex items-center justify-center min-h-screen text-slate-500">Loading...</div>}>
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-emerald-200 border-t-emerald-600" />
+        </div>
+      }
+    >
       <SignInForm />
     </Suspense>
   );
