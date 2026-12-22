@@ -1,109 +1,99 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowRight } from "@gravity-ui/icons";
 
-export default function EbookCard({ book }) {
+export default function BookCard({ book }) {
+  if (!book) return null;
+
+  const isCheckedOut = book.availability === "Checked Out";
+  const fee = book.deliveryFee || book.price || 3.99;
+  const category = book.category || book.genre || "General";
+  const author = book.author || book.writerName || "Unknown Author";
+  const cover = book.coverImage || "https://images.unsplash.com/photo-1544947950-fa07a98d237f?auto=format&fit=crop&w=600&q=80";
+
   return (
     <motion.div
-      initial={false}
-      whileHover={{
-        y: -8,
-      }}
-      transition={{
-        duration: 0.25,
-      }}
-      className="h-full"
+      whileHover={{ y: -6 }}
+      transition={{ duration: 0.2, ease: "easeOut" }}
+      className="h-full flex flex-col"
     >
       <Link
         href={`/books/${book._id}`}
-        className="group relative block aspect-square overflow-hidden rounded-[30px] border border-slate-200 bg-white shadow-[0_10px_35px_rgba(15,23,42,0.08)] transition-all duration-300 hover:shadow-[0_25px_60px_rgba(15,23,42,0.18)]"
+        className="group relative flex flex-col h-full overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm hover:shadow-xl hover:border-emerald-500/40 dark:hover:border-emerald-500/40 transition-all duration-300"
       >
-        {/* Image */}
-
-        <div className="absolute inset-0 overflow-hidden">
-          <Image
-            src={book.coverImage}
+        {/* Book Cover Image with Uniform Aspect Ratio */}
+        <div className="relative aspect-[3/4] w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+          <img
+            src={cover}
             alt={book.title}
-            fill
-            sizes="(max-width:768px) 100vw, (max-width:1200px) 50vw, 25vw"
-            className="object-cover transition-transform duration-700 group-hover:scale-110"
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+            loading="lazy"
           />
+
+          {/* Top Badges */}
+          <div className="absolute left-3 right-3 top-3 flex items-center justify-between gap-2 pointer-events-none">
+            <span className="rounded-full bg-slate-900/80 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
+              {category}
+            </span>
+
+            {/* Availability Status Badge */}
+            {isCheckedOut ? (
+              <span className="rounded-full bg-rose-600/90 border border-rose-400/40 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm backdrop-blur-md">
+                Checked Out
+              </span>
+            ) : (
+              <span className="rounded-full bg-emerald-600/90 border border-emerald-400/40 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm backdrop-blur-md">
+                Available
+              </span>
+            )}
+          </div>
         </div>
 
-        {/* Overlay */}
+        {/* Content Body */}
+        <div className="flex flex-1 flex-col p-4 justify-between">
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-1 text-[11px] text-slate-400">
+              <span className="truncate">{book.libraryName || "Community Library"}</span>
+              {book.rating > 0 && (
+                <span className="flex items-center gap-0.5 text-amber-500 font-bold shrink-0">
+                  ★ {Number(book.rating).toFixed(1)}
+                </span>
+              )}
+            </div>
 
-        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent" />
-
-        {/* Top */}
-
-        <div className="absolute left-4 right-4 top-4 flex items-center justify-between">
-          <span
-            className={`rounded-full px-3 py-1 text-[11px] font-bold backdrop-blur-md ${
-              book.status === "published"
-                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
-                : "bg-amber-500/20 text-amber-200 border border-amber-400/30"
-            }`}
-          >
-            {book.status}
-          </span>
-
-          <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
-            {book.genre}
-          </span>
-        </div>
-
-        {/* Bottom */}
-
-        <div className="absolute bottom-0 left-0 right-0 p-5">
-          <div className="space-y-2">
-            <h3 className="line-clamp-1 text-xl font-black text-white">
+            <h3 className="line-clamp-1 text-base font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
               {book.title}
             </h3>
 
-            <p className="text-sm text-white/80">
-              {book.writerName || "Unknown Writer"}
-            </p>
-
-            <p className="line-clamp-2 text-xs text-white/60">
-              {book.shortDescription}
+            <p className="line-clamp-1 text-xs text-slate-500 dark:text-slate-400">
+              by <span className="font-medium text-slate-700 dark:text-slate-300">{author}</span>
             </p>
           </div>
 
-          <div className="mt-5 flex items-center justify-between">
+          {/* Delivery Fee & Action Bar */}
+          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
             <div>
-              <p className="text-xs text-white/50">
-                Price
+              <p className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
+                Delivery Fee
               </p>
-
-              <h4 className="bg-gradient-to-r from-amber-300 via-orange-400 to-red-400 bg-clip-text text-2xl font-black text-transparent">
-                ${book.price}
-              </h4>
+              <p className="text-base font-black text-emerald-600 dark:text-emerald-400">
+                ${Number(fee).toFixed(2)}
+              </p>
             </div>
 
-            <motion.div
-              whileHover={{
-                scale: 1.05,
-              }}
-              whileTap={{
-                scale: 0.95,
-              }}
-              className="flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2 text-sm font-bold text-white shadow-lg"
-            >
-              View
-              <ArrowRight className="size-4" />
-            </motion.div>
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-700 dark:text-slate-200 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition">
+              <span>View</span>
+              <svg className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
+              </svg>
+            </span>
           </div>
-        </div>
-
-        {/* Premium Glow */}
-
-        <div className="absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100">
-          <div className="absolute inset-0 bg-gradient-to-tr from-orange-500/10 via-transparent to-amber-500/10" />
         </div>
       </Link>
     </motion.div>
   );
 }
+
+// Aliases for compatibility
+export const EbookCard = BookCard;

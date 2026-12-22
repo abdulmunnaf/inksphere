@@ -2,20 +2,17 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { Magnifier, ChevronDown, ArrowRotateLeft } from "@gravity-ui/icons";
 
-const genres = [
-  "All Genres",
+const categories = [
+  "All Categories",
   "Fiction",
-  "Non-Fiction",
-  "Fantasy",
   "Sci-Fi",
-  "Romance",
-  "Thriller",
+  "Academic",
   "Mystery",
-  "Biography",
+  "Non-Fiction",
+  "History",
   "Self-Help",
-  "Poetry",
+  "Fantasy",
 ];
 
 export default function FilterBar() {
@@ -24,9 +21,10 @@ export default function FilterBar() {
   const searchParams = useSearchParams();
 
   const [search, setSearch] = useState(searchParams.get("search") || "");
-  const [genre, setGenre] = useState(searchParams.get("genre") || "All Genres");
-  const [minPrice, setMinPrice] = useState(searchParams.get("minPrice") || "");
-  const [maxPrice, setMaxPrice] = useState(searchParams.get("maxPrice") || "");
+  const [category, setCategory] = useState(searchParams.get("category") || searchParams.get("genre") || "All Categories");
+  const [availability, setAvailability] = useState(searchParams.get("availability") || "All");
+  const [minFee, setMinFee] = useState(searchParams.get("minFee") || searchParams.get("minPrice") || "");
+  const [maxFee, setMaxFee] = useState(searchParams.get("maxFee") || searchParams.get("maxPrice") || "");
   const [sort, setSort] = useState(searchParams.get("sort") || "newest");
 
   const updateParams = useCallback(
@@ -34,7 +32,7 @@ export default function FilterBar() {
       const params = new URLSearchParams(searchParams.toString());
 
       Object.entries(updates).forEach(([key, value]) => {
-        if (value && value !== "All Genres") {
+        if (value && value !== "All Categories" && value !== "All") {
           params.set(key, value);
         } else {
           params.delete(key);
@@ -50,90 +48,107 @@ export default function FilterBar() {
   useEffect(() => {
     const timer = setTimeout(() => {
       updateParams({ search });
-    }, 500);
-
+    }, 450);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search]);
+  }, [search, updateParams]);
 
-  const handleGenreChange = (e) => {
-    const value = e.target.value;
-    setGenre(value);
-    updateParams({ genre: value });
+  const handleCategoryChange = (e) => {
+    const val = e.target.value;
+    setCategory(val);
+    updateParams({ category: val, genre: val });
+  };
+
+  const handleAvailabilityChange = (e) => {
+    const val = e.target.value;
+    setAvailability(val);
+    updateParams({ availability: val });
   };
 
   const handleSortChange = (e) => {
-    const value = e.target.value;
-    setSort(value);
-    updateParams({ sort: value });
+    const val = e.target.value;
+    setSort(val);
+    updateParams({ sort: val });
   };
 
-  const handlePriceApply = () => {
-    updateParams({ minPrice, maxPrice });
+  const handleFeeApply = () => {
+    updateParams({ minFee, maxFee });
   };
 
   const handleReset = () => {
     setSearch("");
-    setGenre("All Genres");
-    setMinPrice("");
-    setMaxPrice("");
+    setCategory("All Categories");
+    setAvailability("All");
+    setMinFee("");
+    setMaxFee("");
     setSort("newest");
     router.push(pathname);
   };
 
-  const hasActiveFilters =
-    search || genre !== "All Genres" || minPrice || maxPrice || sort !== "newest";
+  const hasFilters = Boolean(
+    search ||
+      (category && category !== "All Categories") ||
+      (availability && availability !== "All") ||
+      minFee ||
+      maxFee ||
+      sort !== "newest"
+  );
 
   return (
-    <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
-        {/* Search — সব সাইজেই পুরো রো জুড়ে */}
+    <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm transition-colors space-y-4">
+      {/* Top Filter Controls */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        {/* Search */}
         <div className="relative sm:col-span-2 lg:col-span-2">
-          <Magnifier className="absolute left-4 top-1/2 size-5 -translate-y-1/2 text-slate-400" />
+          <svg
+            className="absolute left-4 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-slate-400"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by title or writer..."
-            className="w-full rounded-2xl border border-slate-200 py-3 pl-11 pr-4 text-sm outline-none transition-colors focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+            placeholder="Search books by title or author..."
+            className="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950 py-2.5 pl-11 pr-4 text-sm text-slate-900 dark:text-white placeholder-slate-400 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 transition"
           />
         </div>
 
-        {/* Genre */}
+        {/* Category Filter */}
         <div className="relative">
           <select
-            value={genre}
-            onChange={handleGenreChange}
-            className="w-full appearance-none rounded-2xl border border-slate-200 px-4 py-3 pr-9 text-sm outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+            value={category}
+            onChange={handleCategoryChange}
+            className="w-full appearance-none rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950 px-4 py-2.5 pr-8 text-sm text-slate-800 dark:text-slate-200 outline-none focus:border-emerald-500 transition"
           >
-            {genres.map((g) => (
-              <option key={g} value={g}>
-                {g}
+            {categories.map((c) => (
+              <option key={c} value={c} className="bg-white dark:bg-slate-900">
+                {c}
               </option>
             ))}
           </select>
-          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+          <svg className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          </svg>
         </div>
 
-        {/* Min/Max Price */}
-        <div className="flex items-center gap-2">
-          <input
-            type="number"
-            min="0"
-            value={minPrice}
-            onChange={(e) => setMinPrice(e.target.value)}
-            placeholder="Min"
-            className="w-full min-w-0 rounded-2xl border border-slate-200 px-3 py-3 text-sm outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
-          />
-          <span className="shrink-0 text-slate-400">–</span>
-          <input
-            type="number"
-            min="0"
-            value={maxPrice}
-            onChange={(e) => setMaxPrice(e.target.value)}
-            placeholder="Max"
-            className="w-full min-w-0 rounded-2xl border border-slate-200 px-3 py-3 text-sm outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
-          />
+        {/* Availability Filter */}
+        <div className="relative">
+          <select
+            value={availability}
+            onChange={handleAvailabilityChange}
+            className="w-full appearance-none rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950 px-4 py-2.5 pr-8 text-sm text-slate-800 dark:text-slate-200 outline-none focus:border-emerald-500 transition"
+          >
+            <option value="All" className="bg-white dark:bg-slate-900">All Availability</option>
+            <option value="Available" className="bg-white dark:bg-slate-900">🟢 Available Now</option>
+            <option value="Checked Out" className="bg-white dark:bg-slate-900">🔴 Checked Out</option>
+          </select>
+          <svg className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          </svg>
         </div>
 
         {/* Sort */}
@@ -141,34 +156,64 @@ export default function FilterBar() {
           <select
             value={sort}
             onChange={handleSortChange}
-            className="w-full appearance-none rounded-2xl border border-slate-200 px-4 py-3 pr-9 text-sm outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+            className="w-full appearance-none rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950 px-4 py-2.5 pr-8 text-sm text-slate-800 dark:text-slate-200 outline-none focus:border-emerald-500 transition"
           >
-            <option value="newest">Newest</option>
-            <option value="price-asc">Price: Low to High</option>
-            <option value="price-desc">Price: High to Low</option>
+            <option value="newest" className="bg-white dark:bg-slate-900">Newest Added</option>
+            <option value="fee-asc" className="bg-white dark:bg-slate-900">Delivery Fee: Low to High</option>
+            <option value="fee-desc" className="bg-white dark:bg-slate-900">Delivery Fee: High to Low</option>
+            <option value="rating" className="bg-white dark:bg-slate-900">Highest Rated</option>
+            <option value="popular" className="bg-white dark:bg-slate-900">Most Requested</option>
           </select>
-          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+          <svg className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          </svg>
         </div>
+      </div>
 
-        {/* Apply + Reset */}
-        <div className="flex items-center gap-2 sm:col-span-2 lg:col-span-1">
+      {/* Bottom Fee Range & Actions Row */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-slate-100 dark:border-slate-800/80 text-xs">
+        <div className="flex items-center gap-2">
+          <span className="font-semibold text-slate-500 dark:text-slate-400">Delivery Fee ($):</span>
+          <input
+            type="number"
+            min="0"
+            step="0.5"
+            placeholder="Min"
+            value={minFee}
+            onChange={(e) => setMinFee(e.target.value)}
+            className="w-16 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950 px-2 py-1.5 text-center text-xs outline-none focus:border-emerald-500 text-slate-800 dark:text-slate-200"
+          />
+          <span className="text-slate-400">–</span>
+          <input
+            type="number"
+            min="0"
+            step="0.5"
+            placeholder="Max"
+            value={maxFee}
+            onChange={(e) => setMaxFee(e.target.value)}
+            className="w-16 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950 px-2 py-1.5 text-center text-xs outline-none focus:border-emerald-500 text-slate-800 dark:text-slate-200"
+          />
           <button
-            onClick={handlePriceApply}
-            className="flex-1 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-3 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
+            type="button"
+            onClick={handleFeeApply}
+            className="rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-3 py-1.5 font-semibold text-slate-700 dark:text-slate-300 transition"
           >
             Apply
           </button>
-
-          {hasActiveFilters && (
-            <button
-              onClick={handleReset}
-              title="Reset all filters"
-              className="flex shrink-0 items-center justify-center rounded-2xl border border-slate-200 p-3 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
-            >
-              <ArrowRotateLeft className="size-5" />
-            </button>
-          )}
         </div>
+
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex items-center gap-1 font-bold text-rose-600 dark:text-rose-400 hover:underline"
+          >
+            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+            <span>Reset Filters</span>
+          </button>
+        )}
       </div>
     </div>
   );
