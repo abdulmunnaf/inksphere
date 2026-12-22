@@ -1,31 +1,48 @@
 "use client";
 
 import { motion } from "framer-motion";
-import Image from "next/image";
 import Link from "next/link";
-
-const writerVariants = {
-  hidden: { opacity: 0, scale: 0.9 },
-  visible: (i) => ({
-    opacity: 1,
-    scale: 1,
-    transition: { delay: i * 0.15, duration: 0.5, ease: "easeOut" },
-  }),
-};
 
 const medals = ["🥇", "🥈", "🥉"];
 
-const WriterSkeleton = () => (
-  <div className="flex flex-col items-center gap-3 animate-pulse">
-    <div className="w-24 h-24 rounded-full bg-slate-200" />
-    <div className="h-4 w-28 bg-slate-200 rounded" />
-    <div className="h-3 w-20 bg-slate-200 rounded" />
-  </div>
-);
+const fallbackLibrarians = [
+  {
+    _id: "lib-1",
+    name: "Eleanor Vance",
+    libraryName: "Beacon Hill Community Library",
+    completedDeliveries: 48,
+    rating: 4.9,
+    image: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=300&q=80",
+  },
+  {
+    _id: "lib-2",
+    name: "Marcus Thorne",
+    libraryName: "Metropolis Central Archives",
+    completedDeliveries: 36,
+    rating: 4.8,
+    image: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80",
+  },
+  {
+    _id: "lib-3",
+    name: "Sophia Chen",
+    libraryName: "Greenwood Academic Stacks",
+    completedDeliveries: 29,
+    rating: 5.0,
+    image: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80",
+  },
+];
 
-export default function TopWriters({ writers = [], isLoading = false }) {
+export default function TopLibrarians({ writers = [], librarians = [] }) {
+  const data = (librarians && librarians.length > 0)
+    ? librarians
+    : (writers && writers.length > 0)
+      ? writers
+      : fallbackLibrarians;
+
+  const top3 = data.slice(0, 3);
+
   return (
-    <section className="py-16 px-4 sm:px-6 lg:px-8 bg-white">
+    <section id="top-librarians" className="py-20 px-4 sm:px-6 lg:px-8 bg-white dark:bg-slate-950 transition-colors">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <motion.div
@@ -33,97 +50,82 @@ export default function TopWriters({ writers = [], isLoading = false }) {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.5 }}
-          className="text-center mb-12"
+          className="text-center max-w-2xl mx-auto mb-14"
         >
-          <p className="text-amber-500 font-semibold text-sm uppercase tracking-widest mb-1">
-            Community Stars
-          </p>
-          <h2 className="text-3xl sm:text-4xl font-black text-slate-800">
-            Top Writers
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-3.5 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 mb-2 border border-emerald-200/60 dark:border-emerald-800/40">
+            <span>🏆</span> Community Champions
+          </div>
+          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
+            Top Librarians & Providers
           </h2>
-          <p className="mt-3 text-slate-500 max-w-md mx-auto text-sm">
-            Meet the authors our readers love most — ranked by total sales.
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+            Recognizing local librarians and independent collection curators with the most completed doorstep deliveries.
           </p>
         </motion.div>
 
-        {/* Writers Row */}
-        <div className="flex flex-col sm:flex-row justify-center items-center gap-8 sm:gap-16">
-          {isLoading
-            ? Array.from({ length: 3 }).map((_, i) => (
-                <WriterSkeleton key={i} />
-              ))
-            : writers.map((writer, i) => (
-                <div key={writer._id?.toString() || i}>
-                  <motion.div
-                    custom={i}
-                    initial="hidden"
-                    whileInView="visible"
-                    viewport={{ once: true }}
-                    variants={writerVariants}
-                    className={`flex flex-col items-center text-center ${
-                      i === 0 ? "sm:-translate-y-4" : ""
-                    }`}
-                  >
-                    <Link
-                      href={`/books?writerId=${writer._id}`}
-                      className="group flex flex-col items-center gap-3"
-                    >
-                      {/* Avatar */}
-                      <div className="relative">
-                        <div
-                          className={`w-24 h-24 rounded-full overflow-hidden ring-4 transition-all duration-300 group-hover:ring-amber-400 ${
-                            i === 0
-                              ? "ring-amber-400 w-28 h-28"
-                              : "ring-slate-200"
-                          }`}
-                        >
-                          {writer.image ? (
-                            <Image
-                              src={writer.image}
-                              alt={writer.name}
-                              fill
-                              className="object-cover"
-                            />
-                          ) : (
-                            <div className="w-full h-full bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center">
-                              <span className="text-white font-black text-2xl">
-                                {writer.name?.[0]?.toUpperCase() || "W"}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                        {/* Medal badge */}
-                        <span className="absolute -bottom-1 -right-1 text-xl">
-                          {medals[i]}
-                        </span>
-                      </div>
+        {/* 3 Top Librarians Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-4xl mx-auto">
+          {top3.map((lib, i) => (
+            <motion.div
+              key={lib._id || i}
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.5, delay: i * 0.15 }}
+              whileHover={{ y: -6 }}
+              className="relative flex flex-col items-center text-center rounded-3xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 p-6 shadow-sm hover:shadow-xl transition-all"
+            >
+              {/* Medal Indicator */}
+              <span className="absolute top-4 right-4 text-2xl">{medals[i]}</span>
 
-                      {/* Info */}
-                      <div>
-                        <h3 className="font-bold text-slate-800 group-hover:text-amber-500 transition-colors">
-                          {writer.name}
-                        </h3>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          {writer.totalSales}{" "}
-                          {writer.totalSales === 1 ? "sale" : "sales"}
-                        </p>
-                      </div>
-
-                      {/* View books */}
-                      <span className="text-xs font-semibold text-amber-500 opacity-0 group-hover:opacity-100 transition-opacity -mt-1">
-                        View books →
-                      </span>
-                    </Link>
-                  </motion.div>
+              {/* Avatar */}
+              <div className="relative mb-4">
+                <div className="h-24 w-24 sm:h-28 sm:w-28 rounded-2xl overflow-hidden ring-4 ring-emerald-500/20 shadow-md">
+                  <img
+                    src={lib.image || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80"}
+                    alt={lib.name}
+                    className="h-full w-full object-cover"
+                  />
                 </div>
-              ))}
+              </div>
 
-          {/* Empty state */}
-          {!isLoading && writers.length === 0 && (
-            <p className="text-slate-400 text-sm">No writers yet.</p>
-          )}
+              {/* Name & Library */}
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                {lib.name}
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-1">
+                {lib.libraryName || "Community Library Curator"}
+              </p>
+
+              {/* Stats Strip */}
+              <div className="mt-5 w-full grid grid-cols-2 gap-2 border-t border-slate-200/60 dark:border-slate-800/80 pt-4">
+                <div>
+                  <p className="text-xs text-slate-400 font-medium">Deliveries</p>
+                  <p className="text-base font-black text-emerald-600 dark:text-emerald-400">
+                    {lib.completedDeliveries ?? lib.totalSales ?? 0}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-400 font-medium">Rating</p>
+                  <p className="text-base font-black text-amber-500">
+                    {lib.rating || 4.9} ★
+                  </p>
+                </div>
+              </div>
+
+              <Link
+                href={`/books?librarianId=${lib._id}`}
+                className="mt-4 text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
+              >
+                View collection →
+              </Link>
+            </motion.div>
+          ))}
         </div>
       </div>
     </section>
   );
 }
+
+// Backward compatibility alias
+export const TopWriters = TopLibrarians;
