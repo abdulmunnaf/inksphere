@@ -2,22 +2,27 @@
 
 import { serverMutation } from "../core/server";
 
-// Writer — নতুন বই তৈরি
+// Librarian / Admin — Add book (initial status "Pending Approval")
 export const createNewBook = async (newBookData) => {
-  return await serverMutation("/api/books", newBookData);
+  return await serverMutation("/api/books", newBookData, "POST");
 };
 
-// Writer/Admin — বই মুছে ফেলা
+// Librarian / Admin — Delete book
 export const deleteBook = async (id) => {
   return await serverMutation(`/api/books/${id}`, null, "DELETE");
 };
 
-// Writer/Admin — বই আপডেট
+// Librarian / Admin — Update book details
 export const updateBook = async (id, bookData) => {
   return await serverMutation(`/api/books/${id}`, bookData, "PUT");
 };
 
-// Admin — বই publish/unpublish
-export const toggleBookStatus = async (id, status) => {
-  return await serverMutation(`/api/books/${id}`, { status }, "PUT");
+// Librarian / Admin — Toggle Published / Unpublished
+export const toggleBookStatus = async (id) => {
+  return await serverMutation(`/api/books/${id}/toggle-publish`, {}, "PATCH");
+};
+
+// Admin — Approve & Publish
+export const approveBook = async (id) => {
+  return await serverMutation(`/api/admin/books/${id}/approve`, {}, "PATCH");
 };

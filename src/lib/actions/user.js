@@ -24,6 +24,11 @@ export const getUserById = async (id) => {
   return await protectedFetch(`/api/users/by-id/${id}`);
 };
 
+// Authenticated User — update own profile (name, image, libraryName)
+export const updateUserProfile = async (profileData) => {
+  return await serverMutation("/api/users/profile", profileData, "PATCH");
+};
+
 // Admin only — role পরিবর্তন
 export const updateUserRole = async (id, role) => {
   return await serverMutation(`/api/users/role/${id}`, { role }, "PATCH");
