@@ -1,153 +1,118 @@
-import Image from "next/image";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { getSingleBook } from "@/lib/api/books";
-import { checkBookmark } from "@/lib/api/bookmarks";
-import BookmarkButton from "@/components/dashboard/BookmarkButton";
-import { CircleCheck } from "@gravity-ui/icons";
+import { getBookReviews, checkCanReviewBook } from "@/lib/api/reviews";
+import { checkWishlistStatus } from "@/lib/api/wishlist";
+import { getRoleFromDB } from "@/lib/core/session";
+import BookDetailsView from "@/components/books/BookDetailsView";
 import Link from "next/link";
 
-const BookDetailPage = async ({ params }) => {
+export async function generateMetadata({ params }) {
+  const { id } = await params;
+  const book = await getSingleBook(id);
+  if (!book) return { title: "Book Not Found — BiblioDrop" };
+
+  return {
+    title: `${book.title} — BiblioDrop Doorstep Delivery`,
+    description: book.description || book.shortDescription || `Borrow ${book.title} for doorstep delivery.`,
+  };
+}
+
+export default async function BookDetailPage({ params }) {
   const { id } = await params;
 
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-  const userId = session?.user?.id;
+  const [book, reviews] = await Promise.all([
+    getSingleBook(id),
+    getBookReviews(id),
+  ]);
 
-  const book = await getSingleBook(id);
-
-  if (!book || book.message) {
+  if (!book || book.message || book.error) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-        <div className="text-center">
-          <h2 className="text-2xl font-bold text-slate-700">Ebook not found</h2>
-          <p className="mt-2 text-slate-500">
-            The ebook you are looking for does not exist or was removed.
+      <div className="flex min-h-[70vh] items-center justify-center bg-slate-50 dark:bg-slate-950 px-4">
+        <div className="text-center max-w-md">
+          <span className="text-5xl">📖</span>
+          <h2 className="mt-4 text-2xl font-black text-slate-800 dark:text-slate-100">
+            Book Not Found
+          </h2>
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+            The book you are looking for does not exist, was unpublished, or has been removed from circulation.
           </p>
+          <Link
+            href="/books"
+            className="mt-6 inline-flex h-11 items-center justify-center rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 text-sm font-bold text-white shadow-sm"
+          >
+            Browse Other Books
+          </Link>
         </div>
       </div>
     );
   }
 
-  const { bookmarked } = await checkBookmark(userId, id);
-  const isOwner = userId && book.writerId === userId;
+  // Session & User check
+  let session = null;
+  try {
+    session = await auth.api.getSession({
+      headers: await headers(),
+    });
+  } catch (e) {
+    console.warn("Could not retrieve session on book detail page:", e.message);
+  }
+
+  const currentUser = session?.user || null;
+  let userRole = currentUser?.role || "user";
+  if (currentUser?.email) {
+    const dbRole = await getRoleFromDB(currentUser.email);
+    if (dbRole) userRole = dbRole;
+  }
+
+  const isOwner = Boolean(
+    currentUser &&
+      (book.librarianId === currentUser.id ||
+        book.writerId === currentUser.id ||
+        book.librarianEmail === currentUser.email)
+  );
+
+  let canReview = false;
+  let hasReviewed = false;
+  let existingReview = null;
+  let isWishlisted = false;
+
+  if (currentUser) {
+    const [reviewStatus, wishlistStatus] = await Promise.all([
+      checkCanReviewBook(id),
+      checkWishlistStatus(id),
+    ]);
+
+    canReview = reviewStatus?.canReview || false;
+    hasReviewed = reviewStatus?.hasReviewed || false;
+    existingReview = reviewStatus?.existingReview || null;
+    isWishlisted = wishlistStatus?.wishlisted || false;
+  }
 
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8 xl:px-10">
+    <div className="min-h-screen bg-slate-50/60 dark:bg-slate-950 px-4 py-10 sm:px-6 lg:px-8 xl:px-10 transition-colors">
       <div className="mx-auto max-w-6xl">
-        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_20px_60px_rgba(15,23,42,0.08)]">
-          <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr]">
-            {/* ── Cover ── */}
-            <div className="relative aspect-[3/4] w-full lg:aspect-auto lg:h-full lg:min-h-[480px]">
-              <Image
-                src={book.coverImage}
-                alt={book.title}
-                fill
-                priority
-                className="object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent lg:bg-gradient-to-r" />
-
-              <span
-                className={`absolute left-4 top-4 rounded-full px-3 py-1.5 text-xs font-bold capitalize backdrop-blur-md ${
-                  book.status === "published"
-                    ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-300/40"
-                    : "bg-amber-500/20 text-amber-200 ring-1 ring-amber-300/40"
-                }`}
-              >
-                {book.status}
-              </span>
-            </div>
-
-            {/* ── Info ── */}
-            <div className="flex flex-col p-6 sm:p-8 lg:p-10">
-              <span className="w-fit rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-600">
-                {book.genre}
-              </span>
-
-              <h1 className="mt-4 text-3xl font-black tracking-tight text-slate-800 sm:text-4xl">
-                {book.title}
-              </h1>
-
-              <p className="mt-2 text-sm font-medium text-slate-500">
-                by{" "}
-                <span className="text-slate-700">
-                  {book.writerName || "Unknown Writer"}
-                </span>
-              </p>
-
-              <p className="mt-6 leading-relaxed text-slate-600">
-                {book.shortDescription}
-              </p>
-
-              <div className="mt-8 flex items-end justify-between rounded-2xl bg-slate-50 p-5">
-                <div>
-                  <p className="text-xs font-medium text-slate-400">Price</p>
-                  <p className="bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 bg-clip-text text-3xl font-black text-transparent">
-                    ${book.price}
-                  </p>
-                </div>
-
-                {isOwner && (
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-slate-400">
-                    <CircleCheck className="size-4" />
-                    This is your ebook
-                  </div>
-                )}
-              </div>
-
-              {/* ── Action buttons ── */}
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                {isOwner ? (
-                  <button
-                    disabled
-                    title="You can't buy your own book"
-                    className="flex h-14 flex-1 cursor-not-allowed items-center justify-center rounded-2xl bg-slate-200 px-6 font-semibold text-slate-500"
-                  >
-                    You can not buy your own book
-                  </button>
-                ) : (
-                  <form
-                    action="/api/checkout_sessions"
-                    method="POST"
-                    className="flex-1"
-                  >
-                    <input type="hidden" name="bookId" value={id} />
-
-                    <button
-                      type="submit"
-                      className="flex h-14 w-full items-center justify-center rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 px-6 font-bold text-white"
-                    >
-                      Buy Now — ${book.price}
-                    </button>
-                  </form>
-                )}
-
-                <BookmarkButton
-                  userId={userId}
-                  bookId={id}
-                  initialBookmarked={bookmarked}
-                />
-              </div>
-            </div>
-          </div>
+        {/* Breadcrumbs */}
+        <div className="flex items-center gap-2 text-xs text-slate-400 mb-6">
+          <Link href="/" className="hover:text-emerald-600 dark:hover:text-emerald-400">Home</Link>
+          <span>/</span>
+          <Link href="/books" className="hover:text-emerald-600 dark:hover:text-emerald-400">Browse Books</Link>
+          <span>/</span>
+          <span className="text-slate-700 dark:text-slate-300 font-semibold truncate max-w-[200px]">{book.title}</span>
         </div>
 
-        {/* ── Full content ── */}
-        {book.content && (
-          <div className="mt-8 rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_rgba(15,23,42,0.08)] sm:p-8">
-            <h2 className="text-xl font-bold text-slate-800">
-              About this Ebook
-            </h2>
-            <p className="mt-4 whitespace-pre-line leading-relaxed text-slate-600">
-              {book.content}
-            </p>
-          </div>
-        )}
+        <BookDetailsView
+          book={book}
+          currentUser={currentUser}
+          userRole={userRole}
+          isOwner={isOwner}
+          canReview={canReview}
+          hasReviewed={hasReviewed}
+          existingReview={existingReview}
+          reviews={reviews}
+          initialWishlisted={isWishlisted}
+        />
       </div>
     </div>
   );
-};
-
-export default BookDetailPage;
+}
